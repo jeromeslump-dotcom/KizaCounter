@@ -75,7 +75,7 @@ function getMatchups(combats: Combat[], targetIds: string[], minBattles: number)
         battles: wins + losses,
       });
     }
-    rows.sort((a, b) => b.winRate - a.winRate || b.battles - a.battles || b.formations - a.formations);
+    rows.sort((a, b) => b.formations - a.formations || b.battles - a.battles || b.winRate - a.winRate);
     result.set(targetId, rows.slice(0, 5));
   }
   return result;
