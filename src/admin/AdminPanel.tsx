@@ -14,6 +14,7 @@ interface AdminPanelProps {
   onAnalysisHelp: () => void;
   onWinningPatternsLab: () => void;
   onStats: () => void;
+  onTeamLab1vs1: () => void;
   onTeamByPosition: () => void;
   onTeamCreator: () => void;
   heroes?: Hero[];
@@ -66,6 +67,7 @@ export default function AdminPanel({
   onAnalysisHelp,
   onWinningPatternsLab,
   onStats,
+  onTeamLab1vs1,
   onTeamByPosition,
   onTeamCreator,
   heroes = [],
@@ -188,6 +190,11 @@ export default function AdminPanel({
                 "Team Lab — zones",
                 "Visualiser les 4 répartitions ATK, MATK, DEF et MDEF sur les 20 zones",
                 onWinningPatternsLab
+              )}
+              {action(
+                "Team Lab — 1vs1",
+                "Comparer les résultats historiques de chaque héros contre les cinq héros ennemis",
+                onTeamLab1vs1
               )}
               {action(
                 "Associations de héros",
