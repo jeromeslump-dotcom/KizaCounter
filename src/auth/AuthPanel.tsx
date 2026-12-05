@@ -410,6 +410,12 @@ export default function AuthPanel({
                   heroes={HEROES}
                   onClose={closeAdminArea}
                   onBack={backToAdminPanel}
+                  onCombatSaved={(savedCombat) => {
+                    setAdminCombats((current) => [
+                      savedCombat,
+                      ...current.filter((combat) => combat.id !== savedCombat.id),
+                    ]);
+                  }}
                 />
               )}
               {showStats && (
