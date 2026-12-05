@@ -73,11 +73,13 @@ export default function AdminPanel({
 }: AdminPanelProps) {
   const [showEngineSettings, setShowEngineSettings] = useState(false);
   const [showAnalysisHelp, setShowAnalysisHelp] = useState(false);
+  const [showStatsMenu, setShowStatsMenu] = useState(false);
 
   useEffect(() => {
     if (!open) {
       setShowEngineSettings(false);
       setShowAnalysisHelp(false);
+      setShowStatsMenu(false);
     }
   }, [open]);
 
@@ -107,6 +109,15 @@ export default function AdminPanel({
     );
   }
 
+  const action = (title: string, description: string, onClick: () => void) => (
+    <AdminAction
+      icon={title === "Équipes rencontrées" ? "⚔️" : title === "Aide à l'analyse" ? "🔎" : title === "Créateur d'équipes" ? "🧪" : title === "Team par position" ? "📍" : title === "Team Lab — zones" ? "🗺️" : "📊"}
+      title={title}
+      description={description}
+      onClick={onClick}
+    />
+  );
+
   return (
     <div
       className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-4"
@@ -127,10 +138,12 @@ export default function AdminPanel({
                 id="admin-panel-title"
                 className="ui-text-primary text-xl font-black"
               >
-                ⚙️ Admin Panel
+                ⚙️ {showStatsMenu ? "Stats" : "Admin Panel"}
               </h2>
               <p className="ui-text-secondary mt-1 text-xs sm:text-sm">
-                Gestion de l'application
+                {showStatsMenu
+                  ? "Consulter et comparer les performances issues des combats enregistrés"
+                  : "Gestion de l'application"}
               </p>
             </div>
             <button
@@ -145,63 +158,81 @@ export default function AdminPanel({
         </header>
 
         <div className="flex flex-col gap-3 p-4 sm:p-5">
-          <AdminAction
-            icon="👥"
-            title="Gestion des utilisateurs"
-            description="Rechercher les utilisateurs et gérer leurs rôles"
-            onClick={onUserManagement}
-          />
-          <AdminAction
-            icon="⚔️"
-            title="Équipes rencontrées"
-            description="Voir les compositions ennemies qui posent le plus de problèmes"
-            onClick={onEncounteredTeams}
-          />
-          <AdminAction
-            icon="📜"
-            title="Historique des combats"
-            description="Consulter, rechercher et gérer les combats enregistrés"
-            onClick={onCombatHistory}
-          />
-          <AdminAction
-            icon="🔎"
-            title="Aide à l'analyse"
-            description="Analyser les combats correspondant exactement à une équipe ennemie"
-            onClick={onAnalysisHelp}
-          />
-          <AdminAction
-            icon="🧪"
-            title="Créateur d'équipes"
-            description="Créer et tester de nouvelles équipes à partir de l'historique des combats"
-            onClick={onTeamCreator}
-          />
-          <AdminAction
-            icon="🧪"
-            title="Team par position"
-            description="Classer les héros selon leurs performances dans chaque position historique"
-            onClick={onTeamByPosition}
-          />
-          <AdminAction
-            icon="🧪"
-            title="Team Lab — zones"
-            description="Visualiser les 4 répartitions ATK, MATK, DEF et MDEF sur les 20 zones"
-            onClick={onWinningPatternsLab}
-          />
-          <AdminAction
-            icon="📊"
-            title="Stats"
-            description="Classer les performances des héros, duos et trios dans les combats réels"
-            onClick={onStats}
-          />
-          <AdminAction
-            icon="⚙️"
-            title="Réglages du moteur"
-            description="Définir les valeurs par défaut partagées avec tous les utilisateurs"
-            onClick={() => setShowEngineSettings(true)}
-          />
+          {showStatsMenu ? (
+            <>
+              {action(
+                "Équipes rencontrées",
+                "Voir les compositions ennemies qui posent le plus de problèmes",
+                onEncounteredTeams
+              )}
+              {action(
+                "Aide à l'analyse",
+                "Analyser les combats correspondant exactement à une équipe ennemie",
+                onAnalysisHelp
+              )}
+              {action(
+                "Créateur d'équipes",
+                "Créer et tester de nouvelles équipes à partir de l'historique des combats",
+                onTeamCreator
+              )}
+              {action(
+                "Team par position",
+                "Classer les héros selon leurs performances dans chaque position historique",
+                onTeamByPosition
+              )}
+              {action(
+                "Team Lab — zones",
+                "Visualiser les 4 répartitions ATK, MATK, DEF et MDEF sur les 20 zones",
+                onWinningPatternsLab
+              )}
+              {action(
+                "Associations de héros",
+                "Classer les performances des héros, duos et trios dans les combats réels",
+                onStats
+              )}
+            </>
+          ) : (
+            <>
+              <AdminAction
+                icon="👥"
+                title="Gestion des utilisateurs"
+                description="Rechercher les utilisateurs et gérer leurs rôles"
+                onClick={onUserManagement}
+              />
+              <AdminAction
+                icon="📜"
+                title="Historique des combats"
+                description="Consulter, rechercher et gérer les combats enregistrés"
+                onClick={onCombatHistory}
+              />
+              <AdminAction
+                icon="📊"
+                title="Stats"
+                description="Regrouper les outils d'analyse et les statistiques des combats"
+                onClick={() => setShowStatsMenu(true)}
+              />
+              <AdminAction
+                icon="⚙️"
+                title="Réglages du moteur"
+                description="Définir les valeurs par défaut partagées avec tous les utilisateurs"
+                onClick={() => setShowEngineSettings(true)}
+              />
+            </>
+          )}
         </div>
 
-        <footer className="ui-modal-footer flex justify-end px-4 py-3 sm:px-5 sm:py-4">
+        <footer className="ui-modal-footer flex justify-between px-4 py-3 sm:px-5 sm:py-4">
+          {showStatsMenu ? (
+            <button
+              type="button"
+              onClick={() => setShowStatsMenu(false)}
+              className="ui-button"
+            >
+              ← Retour
+            </button>
+          ) : (
+            <span />
+          )}
           <button type="button" onClick={onClose} className="ui-button">
             Fermer
           </button>
