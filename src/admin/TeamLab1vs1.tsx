@@ -31,6 +31,49 @@ function key(ids: string[]): string {
   return cleanTeam(ids).join("|");
 }
 
+type ExactHistory = { wins: number; losses: number; total: number };
+
+function buildExactHistoryIndex(combats: Combat[]): Map<string, ExactHistory> {
+  const index = new Map<string, ExactHistory>();
+  for (const combat of combats) {
+    const myTeam = cleanTeam(combat.my_heroes);
+    const enemyTeam = cleanTeam(combat.enemy_heroes);
+    if (myTeam.length !== 5 || enemyTeam.length !== 5) continue;
+
+    const myKey = key(myTeam);
+    const enemyKey = key(enemyTeam);
+    const myEntryKey = `${myKey}::${enemyKey}`;
+    const enemyEntryKey = `${enemyKey}::${myKey}`;
+    const myResult = index.get(myEntryKey) ?? { wins: 0, losses: 0, total: 0 };
+    const enemyResult = index.get(enemyEntryKey) ?? { wins: 0, losses: 0, total: 0 };
+
+    if (combat.won) {
+      myResult.wins += 1;
+      enemyResult.losses += 1;
+    } else {
+      myResult.losses += 1;
+      enemyResult.wins += 1;
+    }
+    myResult.total += 1;
+    enemyResult.total += 1;
+    index.set(myEntryKey, myResult);
+    index.set(enemyEntryKey, enemyResult);
+  }
+  return index;
+}
+
+function HeroPortrait({ id, name, className = "" }: { id: string; name: string; className?: string }) {
+  return (
+    <img
+      src={`/heroes_portrait/${id}.png`}
+      alt={name}
+      loading="lazy"
+      className={`shrink-0 rounded-md object-cover ${className}`}
+      onError={(event) => { event.currentTarget.style.display = "none"; }}
+    />
+  );
+}
+
 function getMatchups(combats: Combat[], targetIds: string[], minBattles: number) {
   const result = new Map<string, MatchupResult[]>();
 
@@ -89,6 +132,7 @@ export default function TeamLab1vs1({ open, combats, heroes, onClose, onBack, on
   const [minBattles, setMinBattles] = useState(3);
   const [savingResult, setSavingResult] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [generationNotice, setGenerationNotice] = useState("");
 
   useEffect(() => {
     if (!open) return;
@@ -106,23 +150,11 @@ export default function TeamLab1vs1({ open, combats, heroes, onClose, onBack, on
   const enemyKey = key(enemyIds);
   const selectedKey = key(selectedTeam);
 
+  const exactHistoryIndex = useMemo(() => buildExactHistoryIndex(combats), [combats]);
   const exactHistory = useMemo(() => {
     if (enemyIds.length !== 5 || selectedTeam.length !== 5) return null;
-    let wins = 0;
-    let losses = 0;
-    for (const combat of combats) {
-      const myTeam = key(combat.my_heroes);
-      const enemyTeam = key(combat.enemy_heroes);
-      if (myTeam === selectedKey && enemyTeam === enemyKey) {
-        if (combat.won) wins += 1;
-        else losses += 1;
-      } else if (myTeam === enemyKey && enemyTeam === selectedKey) {
-        if (combat.won) losses += 1;
-        else wins += 1;
-      }
-    }
-    return { wins, losses, total: wins + losses };
-  }, [combats, enemyKey, selectedKey, enemyIds.length, selectedTeam.length]);
+    return exactHistoryIndex.get(`${selectedKey}::${enemyKey}`) ?? { wins: 0, losses: 0, total: 0 };
+  }, [exactHistoryIndex, enemyKey, selectedKey, enemyIds.length, selectedTeam.length]);
 
   if (!open) return null;
 
@@ -134,6 +166,7 @@ export default function TeamLab1vs1({ open, combats, heroes, onClose, onBack, on
   }
 
   function toggleTeamHero(id: string) {
+    setGenerationNotice("");
     setSelectedTeam((current) => current.includes(id)
       ? current.filter((value) => value !== id)
       : current.length < 5 ? [...current, id] : current);
@@ -155,13 +188,67 @@ export default function TeamLab1vs1({ open, combats, heroes, onClose, onBack, on
   }
 
   function generateTeamAutomatically() {
-    const generated: string[] = [];
-    for (const targetId of enemyIds) {
-      const ranking = matchups.get(targetId) ?? [];
-      const nextHero = ranking.find((row) => !generated.includes(row.heroId));
-      if (nextHero) generated.push(nextHero.heroId);
+    const searchDepth = 12;
+    const pools = enemyIds.map((targetId) => (matchups.get(targetId) ?? []).slice(0, searchDepth));
+    const teamScores = new Map<string, { team: string[]; score: number }>();
+
+    function explore(column: number, team: string[], used: Set<string>, score: number) {
+      if (column === 5) {
+        const teamKey = key(team);
+        const previous = teamScores.get(teamKey);
+        if (!previous || score < previous.score) {
+          teamScores.set(teamKey, { team: [...team], score });
+        }
+        return;
+      }
+
+      pools[column].forEach((row, rank) => {
+        if (used.has(row.heroId)) return;
+        const nextUsed = new Set(used);
+        nextUsed.add(row.heroId);
+        explore(column + 1, [...team, row.heroId], nextUsed, score + rank);
+      });
     }
-    setSelectedTeam(generated);
+
+    explore(0, [], new Set<string>(), 0);
+
+    let bestUntested: { team: string[]; score: number } | null = null;
+    let bestTested: { team: string[]; score: number; history: ExactHistory } | null = null;
+
+    for (const candidate of teamScores.values()) {
+      const history = exactHistoryIndex.get(`${key(candidate.team)}::${enemyKey}`) ?? { wins: 0, losses: 0, total: 0 };
+      if (history.total === 0) {
+        if (!bestUntested || candidate.score < bestUntested.score) bestUntested = candidate;
+        continue;
+      }
+
+      const rate = history.wins / history.total;
+      const bestRate = bestTested ? bestTested.history.wins / bestTested.history.total : -1;
+      if (
+        !bestTested ||
+        rate > bestRate ||
+        (rate === bestRate && history.total > bestTested.history.total) ||
+        (rate === bestRate && history.total === bestTested.history.total && candidate.score < bestTested.score)
+      ) {
+        bestTested = { ...candidate, history };
+      }
+    }
+
+    if (bestUntested) {
+      setSelectedTeam(bestUntested.team);
+      setGenerationNotice("Équipe jamais testée trouvée parmi les 12 premiers héros de chaque classement.");
+    } else if (bestTested) {
+      setSelectedTeam(bestTested.team);
+      setGenerationNotice("Toutes les combinaisons explorées ont déjà été testées. La meilleure équipe selon son historique exact a été sélectionnée.");
+    } else {
+      const fallback: string[] = [];
+      for (const targetId of enemyIds) {
+        const nextHero = (matchups.get(targetId) ?? []).find((row) => !fallback.includes(row.heroId));
+        if (nextHero) fallback.push(nextHero.heroId);
+      }
+      setSelectedTeam(fallback);
+      setGenerationNotice("Pas assez de héros distincts dans les classements pour former cinq équipes complètes.");
+    }
   }
 
   const selectedEnemyHeroes = enemyIds.map((id) => heroes.find((hero) => hero.id === id)).filter((hero): hero is Hero => Boolean(hero));
@@ -188,7 +275,12 @@ export default function TeamLab1vs1({ open, combats, heroes, onClose, onBack, on
             <div className="flex flex-wrap gap-2">
               {heroes.map((hero) => {
                 const active = enemyIds.includes(hero.id);
-                return <button key={hero.id} type="button" onClick={() => toggleEnemy(hero.id)} disabled={!active && enemyIds.length >= 5} className={active ? "ui-button-success" : "ui-button"}>{hero.name}</button>;
+                return (
+                  <button key={hero.id} type="button" onClick={() => toggleEnemy(hero.id)} disabled={!active && enemyIds.length >= 5} className={active ? "ui-button-success flex items-center gap-2" : "ui-button flex items-center gap-2"}>
+                    <HeroPortrait id={hero.id} name={hero.name} className="h-8 w-8" />
+                    <span>{hero.name}</span>
+                  </button>
+                );
               })}
             </div>
           </div>
@@ -206,7 +298,7 @@ export default function TeamLab1vs1({ open, combats, heroes, onClose, onBack, on
                   <thead className="sticky top-0 z-10 bg-[var(--ui-panel-alt)]">
                     <tr className="border-b ui-divider">
                       <th className="px-3 py-3 text-left ui-text-secondary">Rang</th>
-                      {selectedEnemyHeroes.map((hero) => <th key={hero.id} className="px-3 py-3 text-left ui-text-primary">{hero.name}</th>)}
+                      {selectedEnemyHeroes.map((hero) => <th key={hero.id} className="px-3 py-3 text-center ui-text-primary"><div className="flex flex-col items-center gap-1"><HeroPortrait id={hero.id} name={hero.name} className="h-12 w-12" /><span>{hero.name}</span></div></th>)}
                     </tr>
                   </thead>
                   <tbody>
@@ -219,9 +311,14 @@ export default function TeamLab1vs1({ open, combats, heroes, onClose, onBack, on
                           return <td key={targetId} className="px-3 py-3 align-top">
                             {row ? (
                               <button type="button" onClick={() => toggleTeamHero(row.heroId)} disabled={!chosen && selectedTeam.length >= 5} className={chosen ? "w-full rounded-lg border border-emerald-500 bg-emerald-500/10 p-2 text-left" : "w-full rounded-lg border ui-divider p-2 text-left hover:bg-white/[0.04]"}>
-                                <span className="block font-bold ui-text-primary">{heroNames.get(row.heroId) ?? row.heroId}</span>
-                                <span className="mt-1 block font-black text-emerald-400">{(row.winRate * 100).toFixed(1).replace(".", ",")} %</span>
-                                <span className="ui-text-secondary block text-[10px]">{row.wins} V · {row.losses} D · {row.formations} formations</span>
+                                <span className="flex items-center gap-2">
+                                  <HeroPortrait id={row.heroId} name={heroNames.get(row.heroId) ?? row.heroId} className="h-9 w-9" />
+                                  <span className="min-w-0">
+                                    <span className="block font-bold ui-text-primary">{heroNames.get(row.heroId) ?? row.heroId}</span>
+                                    <span className="mt-1 block font-black text-emerald-400">{(row.winRate * 100).toFixed(1).replace(".", ",")} %</span>
+                                    <span className="ui-text-secondary block text-[10px]">{row.wins} V · {row.losses} D · {row.formations} formations</span>
+                                  </span>
+                                </span>
                               </button>
                             ) : <span className="ui-text-muted text-xs">Données insuffisantes</span>}
                           </td>;
@@ -240,9 +337,10 @@ export default function TeamLab1vs1({ open, combats, heroes, onClose, onBack, on
                     <button type="button" className="ui-button" onClick={() => setSelectedTeam([])}>Vider l'équipe</button>
                   </div>
                 </div>
-                <p className="ui-text-secondary mt-1 text-xs">Clique sur les héros des classements pour composer une équipe de cinq héros, puis vérifie si cette formation exacte a déjà affronté les cinq ennemis sélectionnés.</p>
+                <p className="ui-text-secondary mt-1 text-xs">La génération cherche d'abord une équipe jamais testée parmi les 12 premiers héros de chaque classement. Si elle n'en trouve aucune, elle sélectionne la meilleure équipe déjà testée. Tu peux aussi composer l'équipe manuellement.</p>
+                {generationNotice && <p className="mt-2 text-xs font-semibold text-amber-400">{generationNotice}</p>}
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {selectedTeam.map((id) => <span key={id} className="ui-chip">{heroNames.get(id) ?? id}</span>)}
+                  {selectedTeam.map((id) => <span key={id} className="ui-chip inline-flex items-center gap-2"><HeroPortrait id={id} name={heroNames.get(id) ?? id} className="h-7 w-7" />{heroNames.get(id) ?? id}</span>)}
                   {selectedTeam.length === 0 && <span className="ui-text-muted text-xs">Aucun héros sélectionné.</span>}
                 </div>
                 {selectedTeam.length > 0 && selectedTeam.length < 5 && <p className="mt-2 text-xs text-amber-400">Seulement {selectedTeam.length} héros distinct(s) disponibles dans les classements pour cette sélection.</p>}
