@@ -19,6 +19,7 @@ const TeamByPosition = lazy(
   () => import("../admin/teamByPosition/TeamByPosition")
 );
 const TeamCreator = lazy(() => import("../admin/teamCreator/TeamCreator"));
+const HeroAssociationStats = lazy(() => import("../admin/HeroAssociationStats"));
 
 interface AuthPanelProps {
   onManageHeroes: () => void;
@@ -44,6 +45,7 @@ export default function AuthPanel({
   const [showWinningPatternsLab, setShowWinningPatternsLab] = useState(false);
   const [showTeamByPosition, setShowTeamByPosition] = useState(false);
   const [showTeamCreator, setShowTeamCreator] = useState(false);
+  const [showStats, setShowStats] = useState(false);
   const [teamByPositionInitialEnemyIds, setTeamByPositionInitialEnemyIds] =
     useState<string[]>([]);
   const [teamCreatorInitialEnemyIds, setTeamCreatorInitialEnemyIds] = useState<
@@ -127,6 +129,7 @@ export default function AuthPanel({
     setShowWinningPatternsLab(false);
     setShowTeamByPosition(false);
     setShowTeamCreator(false);
+    setShowStats(false);
   }
 
   function backToAdminPanel() {
@@ -137,6 +140,7 @@ export default function AuthPanel({
     setShowWinningPatternsLab(false);
     setShowTeamByPosition(false);
     setShowTeamCreator(false);
+    setShowStats(false);
     setShowAdminPanel(true);
   }
 
@@ -202,6 +206,22 @@ export default function AuthPanel({
         openHistoryForUser
       );
   }, []);
+
+  async function openStats() {
+    setShowAdminPanel(false);
+    setShowUserManagement(false);
+    setShowEncounteredTeams(false);
+    setShowCombatHistory(false);
+    setShowAnalysisHelp(false);
+    try {
+      const history = await loadCombats();
+      setAdminCombats(history);
+    } catch (error) {
+      console.error("Impossible de charger les combats pour les statistiques :", error);
+      setAdminCombats([]);
+    }
+    setShowStats(true);
+  }
 
   async function openAnalysisHelp() {
     setShowAdminPanel(false);
@@ -314,6 +334,7 @@ export default function AuthPanel({
               }}
               onCombatHistory={openCombatHistory}
               onAnalysisHelp={openAnalysisHelp}
+              onStats={openStats}
               onWinningPatternsLab={() => {
                 setShowAdminPanel(false);
                 setShowWinningPatternsLab(true);
@@ -367,6 +388,15 @@ export default function AuthPanel({
             />
 
             <Suspense fallback={null}>
+              {showStats && (
+                <HeroAssociationStats
+                  open
+                  combats={adminCombats}
+                  heroes={HEROES}
+                  onClose={closeAdminArea}
+                  onBack={backToAdminPanel}
+                />
+              )}
               <TeamByPosition
                 open={showTeamByPosition}
                 initialEnemyIds={teamByPositionInitialEnemyIds}
