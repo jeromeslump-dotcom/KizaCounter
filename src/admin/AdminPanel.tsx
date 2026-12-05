@@ -79,9 +79,13 @@ export default function AdminPanel({
     if (!open) {
       setShowEngineSettings(false);
       setShowAnalysisHelp(false);
-      setShowStatsMenu(false);
     }
   }, [open]);
+
+  function handleClose() {
+    setShowStatsMenu(false);
+    onClose();
+  }
 
   if (!open) return null;
 
@@ -121,7 +125,7 @@ export default function AdminPanel({
   return (
     <div
       className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-4"
-      onClick={onClose}
+      onClick={handleClose}
       role="presentation"
     >
       <section
