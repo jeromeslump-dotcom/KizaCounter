@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { loadSharedEngineSettings } from "../engine/engineSettings";
 import type { Combat } from "../types";
 import type { Hero } from "../data/heroes";
+import { addCombat } from "../storage/combatStorage";
 
 type FormationResult = { wins: number; losses: number };
 type MatchupResult = {
@@ -19,6 +20,7 @@ interface Props {
   heroes: Hero[];
   onClose: () => void;
   onBack: () => void;
+  onCombatSaved: (combat: Combat) => void;
 }
 
 function cleanTeam(ids: string[] | null | undefined): string[] {
@@ -81,10 +83,12 @@ function getMatchups(combats: Combat[], targetIds: string[], minBattles: number)
   return result;
 }
 
-export default function TeamLab1vs1({ open, combats, heroes, onClose, onBack }: Props) {
+export default function TeamLab1vs1({ open, combats, heroes, onClose, onBack, onCombatSaved }: Props) {
   const [enemyIds, setEnemyIds] = useState<string[]>([]);
   const [selectedTeam, setSelectedTeam] = useState<string[]>([]);
   const [minBattles, setMinBattles] = useState(3);
+  const [savingResult, setSavingResult] = useState(false);
+  const [saveError, setSaveError] = useState("");
 
   useEffect(() => {
     if (!open) return;
@@ -133,6 +137,21 @@ export default function TeamLab1vs1({ open, combats, heroes, onClose, onBack }: 
     setSelectedTeam((current) => current.includes(id)
       ? current.filter((value) => value !== id)
       : current.length < 5 ? [...current, id] : current);
+  }
+
+  async function saveCombatResult(won: boolean) {
+    if (selectedTeam.length !== 5 || enemyIds.length !== 5 || savingResult) return;
+    setSavingResult(true);
+    setSaveError("");
+    try {
+      const saved = await addCombat({ my_heroes: [...selectedTeam], enemy_heroes: [...enemyIds], won });
+      onCombatSaved(saved);
+    } catch (error) {
+      console.error("Erreur d'enregistrement du résultat :", error);
+      setSaveError(error instanceof Error ? error.message : "Impossible d'enregistrer le combat.");
+    } finally {
+      setSavingResult(false);
+    }
   }
 
   function generateTeamAutomatically() {
@@ -227,6 +246,13 @@ export default function TeamLab1vs1({ open, combats, heroes, onClose, onBack }: 
                   {selectedTeam.length === 0 && <span className="ui-text-muted text-xs">Aucun héros sélectionné.</span>}
                 </div>
                 {selectedTeam.length > 0 && selectedTeam.length < 5 && <p className="mt-2 text-xs text-amber-400">Seulement {selectedTeam.length} héros distinct(s) disponibles dans les classements pour cette sélection.</p>}
+                {selectedTeam.length === 5 && enemyIds.length === 5 && (
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <button type="button" className="ui-button-success" disabled={savingResult} onClick={() => void saveCombatResult(true)}>{savingResult ? "Enregistrement…" : "✓ Gagné"}</button>
+                    <button type="button" className="ui-button-danger" disabled={savingResult} onClick={() => void saveCombatResult(false)}>{savingResult ? "Enregistrement…" : "✕ Perdu"}</button>
+                  </div>
+                )}
+                {saveError && <p role="alert" className="mt-2 text-xs text-rose-400">{saveError}</p>}
                 {exactHistory && selectedTeam.length === 5 && (
                   <div className="mt-3 rounded-lg border ui-divider p-3">
                     {exactHistory.total === 0 ? (
