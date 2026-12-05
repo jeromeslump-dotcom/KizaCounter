@@ -20,6 +20,7 @@ const TeamByPosition = lazy(
 );
 const TeamCreator = lazy(() => import("../admin/teamCreator/TeamCreator"));
 const HeroAssociationStats = lazy(() => import("../admin/HeroAssociationStats"));
+const TeamLab1vs1 = lazy(() => import("../admin/TeamLab1vs1"));
 
 interface AuthPanelProps {
   onManageHeroes: () => void;
@@ -46,6 +47,7 @@ export default function AuthPanel({
   const [showTeamByPosition, setShowTeamByPosition] = useState(false);
   const [showTeamCreator, setShowTeamCreator] = useState(false);
   const [showStats, setShowStats] = useState(false);
+  const [showTeamLab1vs1, setShowTeamLab1vs1] = useState(false);
   const [teamByPositionInitialEnemyIds, setTeamByPositionInitialEnemyIds] =
     useState<string[]>([]);
   const [teamCreatorInitialEnemyIds, setTeamCreatorInitialEnemyIds] = useState<
@@ -130,6 +132,7 @@ export default function AuthPanel({
     setShowTeamByPosition(false);
     setShowTeamCreator(false);
     setShowStats(false);
+    setShowTeamLab1vs1(false);
   }
 
   function backToAdminPanel() {
@@ -141,6 +144,7 @@ export default function AuthPanel({
     setShowTeamByPosition(false);
     setShowTeamCreator(false);
     setShowStats(false);
+    setShowTeamLab1vs1(false);
     setShowAdminPanel(true);
   }
 
@@ -335,6 +339,17 @@ export default function AuthPanel({
               onCombatHistory={openCombatHistory}
               onAnalysisHelp={openAnalysisHelp}
               onStats={openStats}
+              onTeamLab1vs1={async () => {
+                setShowAdminPanel(false);
+                try {
+                  const history = await loadCombats();
+                  setAdminCombats(history);
+                } catch (error) {
+                  console.error("Impossible de charger les combats pour Team Lab 1vs1 :", error);
+                  setAdminCombats([]);
+                }
+                setShowTeamLab1vs1(true);
+              }}
               onWinningPatternsLab={() => {
                 setShowAdminPanel(false);
                 setShowWinningPatternsLab(true);
@@ -388,6 +403,15 @@ export default function AuthPanel({
             />
 
             <Suspense fallback={null}>
+              {showTeamLab1vs1 && (
+                <TeamLab1vs1
+                  open
+                  combats={adminCombats}
+                  heroes={HEROES}
+                  onClose={closeAdminArea}
+                  onBack={backToAdminPanel}
+                />
+              )}
               {showStats && (
                 <HeroAssociationStats
                   open
