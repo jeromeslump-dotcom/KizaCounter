@@ -11,7 +11,7 @@ interface AssociationStats {
   heroIds: string[];
   wins: number;
   losses: number;
-  formations: Set<string>;
+  formationResults: Map<string, { wins: number; losses: number }>;
   opponentsBeaten: Set<string>;
 }
 
@@ -70,7 +70,7 @@ function buildAssociationStats(combats: Combat[], size: AssociationSize) {
           heroIds,
           wins: 0,
           losses: 0,
-          formations: new Set<string>(),
+          formationResults: new Map<string, { wins: number; losses: number }>(),
           opponentsBeaten: new Set<string>(),
         };
 
@@ -80,7 +80,11 @@ function buildAssociationStats(combats: Combat[], size: AssociationSize) {
         } else {
           entry.losses += 1;
         }
-        entry.formations.add(formationKey);
+
+        const formationResult = entry.formationResults.get(formationKey) ?? { wins: 0, losses: 0 };
+        if (side.won) formationResult.wins += 1;
+        else formationResult.losses += 1;
+        entry.formationResults.set(formationKey, formationResult);
         stats.set(key, entry);
       }
     }
@@ -111,8 +115,15 @@ export default function HeroAssociationStats({
       switch (sortKey) {
         case "wins": return row.wins;
         case "losses": return row.losses;
-        case "winRate": return row.wins + row.losses > 0 ? row.wins / (row.wins + row.losses) : 0;
-        case "formations": return row.formations.size;
+        case "winRate": {
+          const formationRates = [...row.formationResults.values()].map(
+            (result) => result.wins / (result.wins + result.losses)
+          );
+          return formationRates.length > 0
+            ? formationRates.reduce((sum, rate) => sum + rate, 0) / formationRates.length
+            : 0;
+        }
+        case "formations": return row.formationResults.size;
         case "opponentsBeaten": return row.opponentsBeaten.size;
       }
     };
@@ -202,24 +213,29 @@ export default function HeroAssociationStats({
               <thead className="sticky top-0 z-10 bg-[var(--ui-panel-alt)]">
                 <tr className="border-b ui-divider">
                   <th scope="col" className="px-3 py-3 text-left ui-text-secondary">Association</th>
-                  {sortButton("Gagnés", "wins")}
-                  {sortButton("Perdus", "losses")}
-                  {sortButton("Victoire", "winRate")}
-                  {sortButton("Formations", "formations")}
-                  {sortButton("Adversaires battus", "opponentsBeaten")}
+                  {sortButton("Combats gagnés", "wins")}
+                  {sortButton("Combats perdus", "losses")}
+                  {sortButton("% de victoire", "winRate")}
+                  {sortButton("Formations différentes", "formations")}
+                  {sortButton("Formations adverses battues", "opponentsBeaten")}
                 </tr>
               </thead>
               <tbody>
                 {rows.map((row) => {
-                  const total = row.wins + row.losses;
+                  const formationRates = [...row.formationResults.values()].map(
+                    (result) => result.wins / (result.wins + result.losses)
+                  );
+                  const averageWinRate = formationRates.length > 0
+                    ? formationRates.reduce((sum, rate) => sum + rate, 0) / formationRates.length
+                    : null;
                   const names = row.heroIds.map((id) => heroNames.get(id) ?? id);
                   return (
                     <tr key={row.key} className="border-b ui-divider transition hover:bg-white/[0.03]">
                       <th scope="row" className="px-3 py-3 text-left font-bold ui-text-primary">{names.join(" + ")}</th>
                       <td className="px-3 py-3 text-right font-bold text-emerald-400">{row.wins}</td>
                       <td className="px-3 py-3 text-right font-bold text-rose-400">{row.losses}</td>
-                      <td className="px-3 py-3 text-right font-black ui-text-primary">{total > 0 ? `${((row.wins / total) * 100).toFixed(1).replace(".", ",")} %` : "—"}</td>
-                      <td className="px-3 py-3 text-right ui-text-primary">{row.formations.size}</td>
+                      <td className="px-3 py-3 text-right font-black ui-text-primary">{averageWinRate !== null ? `${(averageWinRate * 100).toFixed(1).replace(".", ",")} %` : "—"}</td>
+                      <td className="px-3 py-3 text-right ui-text-primary">{row.formationResults.size}</td>
                       <td className="px-3 py-3 text-right ui-text-primary">{row.opponentsBeaten.size}</td>
                     </tr>
                   );
