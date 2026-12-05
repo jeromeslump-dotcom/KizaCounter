@@ -76,7 +76,7 @@ function getMatchups(combats: Combat[], targetIds: string[], minBattles: number)
       });
     }
     rows.sort((a, b) => b.formations - a.formations || b.battles - a.battles || b.winRate - a.winRate);
-    result.set(targetId, rows.slice(0, 5));
+    result.set(targetId, rows);
   }
   return result;
 }
@@ -135,6 +135,16 @@ export default function TeamLab1vs1({ open, combats, heroes, onClose, onBack }: 
       : current.length < 5 ? [...current, id] : current);
   }
 
+  function generateTeamAutomatically() {
+    const generated: string[] = [];
+    for (const targetId of enemyIds) {
+      const ranking = matchups.get(targetId) ?? [];
+      const nextHero = ranking.find((row) => !generated.includes(row.heroId));
+      if (nextHero) generated.push(nextHero.heroId);
+    }
+    setSelectedTeam(generated);
+  }
+
   const selectedEnemyHeroes = enemyIds.map((id) => heroes.find((hero) => hero.id === id)).filter((hero): hero is Hero => Boolean(hero));
 
   return (
@@ -185,7 +195,7 @@ export default function TeamLab1vs1({ open, combats, heroes, onClose, onBack }: 
                       <tr key={rank} className="border-b ui-divider">
                         <th className="px-3 py-3 text-left ui-text-secondary">{rank + 1}</th>
                         {enemyIds.map((targetId) => {
-                          const row = matchups.get(targetId)?.[rank];
+                          const row = matchups.get(targetId)?.slice(0, 5)[rank];
                           const chosen = row ? selectedTeam.includes(row.heroId) : false;
                           return <td key={targetId} className="px-3 py-3 align-top">
                             {row ? (
@@ -206,13 +216,17 @@ export default function TeamLab1vs1({ open, combats, heroes, onClose, onBack }: 
               <section className="ui-panel-alt mt-6 rounded-xl border p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="ui-text-primary text-sm font-black">3. Vérifier une équipe complète ({selectedTeam.length}/5)</h3>
-                  <button type="button" className="ui-button" onClick={() => setSelectedTeam([])}>Vider l'équipe</button>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className="ui-button-success" onClick={generateTeamAutomatically} disabled={enemyIds.length !== 5 || enemyIds.every((id) => (matchups.get(id)?.length ?? 0) === 0)}>✨ Générer automatiquement</button>
+                    <button type="button" className="ui-button" onClick={() => setSelectedTeam([])}>Vider l'équipe</button>
+                  </div>
                 </div>
                 <p className="ui-text-secondary mt-1 text-xs">Clique sur les héros des classements pour composer une équipe de cinq héros, puis vérifie si cette formation exacte a déjà affronté les cinq ennemis sélectionnés.</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {selectedTeam.map((id) => <span key={id} className="ui-chip">{heroNames.get(id) ?? id}</span>)}
                   {selectedTeam.length === 0 && <span className="ui-text-muted text-xs">Aucun héros sélectionné.</span>}
                 </div>
+                {selectedTeam.length > 0 && selectedTeam.length < 5 && <p className="mt-2 text-xs text-amber-400">Seulement {selectedTeam.length} héros distinct(s) disponibles dans les classements pour cette sélection.</p>}
                 {exactHistory && selectedTeam.length === 5 && (
                   <div className="mt-3 rounded-lg border ui-divider p-3">
                     {exactHistory.total === 0 ? (
