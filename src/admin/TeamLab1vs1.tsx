@@ -163,6 +163,7 @@ export default function TeamLab1vs1({ open, combats, heroes, onClose, onBack, on
       ? current.filter((value) => value !== id)
       : current.length < 5 ? [...current, id] : current);
     setSelectedTeam([]);
+    setGenerationNotice("");
   }
 
   function toggleTeamHero(id: string) {
@@ -179,6 +180,7 @@ export default function TeamLab1vs1({ open, combats, heroes, onClose, onBack, on
     try {
       const saved = await addCombat({ my_heroes: [...selectedTeam], enemy_heroes: [...enemyIds], won });
       onCombatSaved(saved);
+      setGenerationNotice("Résultat enregistré. Les statistiques et la vérification de l'historique ont été actualisées.");
     } catch (error) {
       console.error("Erreur d'enregistrement du résultat :", error);
       setSaveError(error instanceof Error ? error.message : "Impossible d'enregistrer le combat.");
@@ -270,7 +272,7 @@ export default function TeamLab1vs1({ open, combats, heroes, onClose, onBack, on
           <div>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <h3 className="ui-text-primary text-sm font-black">1. Choisir la formation ennemie ({enemyIds.length}/5)</h3>
-              <button type="button" className="ui-button" onClick={() => { setEnemyIds([]); setSelectedTeam([]); }}>Effacer</button>
+              <button type="button" className="ui-button" onClick={() => { setEnemyIds([]); setSelectedTeam([]); setGenerationNotice(""); }}>Effacer</button>
             </div>
             <div className="flex flex-wrap gap-2">
               {heroes.map((hero) => {
@@ -334,7 +336,7 @@ export default function TeamLab1vs1({ open, combats, heroes, onClose, onBack, on
                   <h3 className="ui-text-primary text-sm font-black">3. Vérifier une équipe complète ({selectedTeam.length}/5)</h3>
                   <div className="flex flex-wrap gap-2">
                     <button type="button" className="ui-button-success" onClick={generateTeamAutomatically} disabled={enemyIds.length !== 5 || enemyIds.every((id) => (matchups.get(id)?.length ?? 0) === 0)}>✨ Générer automatiquement</button>
-                    <button type="button" className="ui-button" onClick={() => setSelectedTeam([])}>Vider l'équipe</button>
+                    <button type="button" className="ui-button" onClick={() => { setSelectedTeam([]); setGenerationNotice(""); }}>Vider l'équipe</button>
                   </div>
                 </div>
                 <p className="ui-text-secondary mt-1 text-xs">La génération cherche d'abord une équipe jamais testée parmi les 12 premiers héros de chaque classement. Si elle n'en trouve aucune, elle sélectionne la meilleure équipe déjà testée. Tu peux aussi composer l'équipe manuellement.</p>
