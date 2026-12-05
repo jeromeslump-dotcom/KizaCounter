@@ -213,7 +213,6 @@ export default function AuthPanel({
     setShowEncounteredTeams(false);
     setShowCombatHistory(false);
     setShowAnalysisHelp(false);
-    setShowStats(true);
     try {
       const history = await loadCombats();
       setAdminCombats(history);
@@ -221,6 +220,7 @@ export default function AuthPanel({
       console.error("Impossible de charger les combats pour les statistiques :", error);
       setAdminCombats([]);
     }
+    setShowStats(true);
   }
 
   async function openAnalysisHelp() {
@@ -388,13 +388,15 @@ export default function AuthPanel({
             />
 
             <Suspense fallback={null}>
-              <HeroAssociationStats
-                open={showStats}
-                combats={adminCombats}
-                heroes={HEROES}
-                onClose={closeAdminArea}
-                onBack={backToAdminPanel}
-              />
+              {showStats && (
+                <HeroAssociationStats
+                  open
+                  combats={adminCombats}
+                  heroes={HEROES}
+                  onClose={closeAdminArea}
+                  onBack={backToAdminPanel}
+                />
+              )}
               <TeamByPosition
                 open={showTeamByPosition}
                 initialEnemyIds={teamByPositionInitialEnemyIds}
