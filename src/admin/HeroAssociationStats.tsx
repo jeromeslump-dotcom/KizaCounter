@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { loadSharedEngineSettings } from "../engine/engineSettings";
 import type { Combat } from "../types";
 import type { Hero } from "../data/heroes";
 
@@ -9,10 +10,7 @@ type SortDirection = "asc" | "desc";
 interface AssociationStats {
   key: string;
   heroIds: string[];
-  wins: number;
-  losses: number;
-  formationResults: Map<string, { wins: number; losses: number }>;
-  opponentsBeaten: Set<string>;
+  formationResults: Map<string, { wins: number; losses: number; opponentsBeaten: Set<string> }>;
 }
 
 interface StatsProps {
@@ -68,22 +66,20 @@ function buildAssociationStats(combats: Combat[], size: AssociationSize) {
         const entry = stats.get(key) ?? {
           key,
           heroIds,
-          wins: 0,
-          losses: 0,
-          formationResults: new Map<string, { wins: number; losses: number }>(),
-          opponentsBeaten: new Set<string>(),
+          formationResults: new Map<string, { wins: number; losses: number; opponentsBeaten: Set<string> }>(),
         };
 
+        const formationResult = entry.formationResults.get(formationKey) ?? {
+          wins: 0,
+          losses: 0,
+          opponentsBeaten: new Set<string>(),
+        };
         if (side.won) {
-          entry.wins += 1;
-          entry.opponentsBeaten.add(opponentKey);
+          formationResult.wins += 1;
+          formationResult.opponentsBeaten.add(opponentKey);
         } else {
-          entry.losses += 1;
+          formationResult.losses += 1;
         }
-
-        const formationResult = entry.formationResults.get(formationKey) ?? { wins: 0, losses: 0 };
-        if (side.won) formationResult.wins += 1;
-        else formationResult.losses += 1;
         entry.formationResults.set(formationKey, formationResult);
         stats.set(key, entry);
       }
@@ -103,6 +99,20 @@ export default function HeroAssociationStats({
   const [size, setSize] = useState<AssociationSize>(1);
   const [sortKey, setSortKey] = useState<SortKey>("winRate");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
+  const [minBattles, setMinBattles] = useState(3);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    loadSharedEngineSettings()
+      .then((settings) => {
+        if (active) setMinBattles(Math.max(1, Math.floor(settings.advanced.historicalTeamMinBattles)));
+      })
+      .catch((error) => {
+        console.error("Impossible de charger le seuil des statistiques :", error);
+      });
+    return () => { active = false; };
+  }, [open]);
 
   const heroNames = useMemo(
     () => new Map(heroes.map((hero) => [hero.id, hero.name])),
@@ -110,31 +120,43 @@ export default function HeroAssociationStats({
   );
 
   const rows = useMemo(() => {
-    const values = buildAssociationStats(combats, size);
+    const values = buildAssociationStats(combats, size).filter((row) =>
+      [...row.formationResults.values()].some(
+        (result) => result.wins + result.losses >= minBattles
+      )
+    );
+    const eligibleResults = (row: AssociationStats) =>
+      [...row.formationResults.values()].filter(
+        (result) => result.wins + result.losses >= minBattles
+      );
     const getValue = (row: AssociationStats) => {
+      const formations = eligibleResults(row);
+      const wins = formations.reduce((sum, result) => sum + result.wins, 0);
+      const losses = formations.reduce((sum, result) => sum + result.losses, 0);
       switch (sortKey) {
-        case "wins": return row.wins;
-        case "losses": return row.losses;
+        case "wins": return wins;
+        case "losses": return losses;
         case "winRate": {
-          const formationRates = [...row.formationResults.values()].map(
+          const formationRates = formations.map(
             (result) => result.wins / (result.wins + result.losses)
           );
           return formationRates.length > 0
             ? formationRates.reduce((sum, rate) => sum + rate, 0) / formationRates.length
             : 0;
         }
-        case "formations": return row.formationResults.size;
-        case "opponentsBeaten": return row.opponentsBeaten.size;
+        case "formations": return formations.length;
+        case "opponentsBeaten": return new Set(formations.flatMap((result) => [...result.opponentsBeaten])).size;
       }
     };
 
     return values.sort((a, b) => {
       const difference = getValue(a) - getValue(b);
       if (difference !== 0) return sortDirection === "asc" ? difference : -difference;
-      const battleDifference = (a.wins + a.losses) - (b.wins + b.losses);
+      const totalBattles = (row: AssociationStats) => eligibleResults(row).reduce((sum, result) => sum + result.wins + result.losses, 0);
+      const battleDifference = totalBattles(a) - totalBattles(b);
       return battleDifference !== 0 ? -battleDifference : a.key.localeCompare(b.key);
     });
-  }, [combats, size, sortKey, sortDirection]);
+  }, [combats, size, sortKey, sortDirection, minBattles]);
 
   if (!open) return null;
 
@@ -207,7 +229,7 @@ export default function HeroAssociationStats({
 
         <div className="min-h-0 flex-1 overflow-auto p-4 sm:p-6">
           {rows.length === 0 ? (
-            <p className="ui-text-secondary py-12 text-center text-sm">Aucune formation exploitable dans l'historique des combats.</p>
+            <p className="ui-text-secondary py-12 text-center text-sm">Aucune association ne possède de formation ayant atteint le seuil de combats requis.</p>
           ) : (
             <table className="w-full min-w-[850px] border-collapse text-sm">
               <thead className="sticky top-0 z-10 bg-[var(--ui-panel-alt)]">
@@ -216,13 +238,19 @@ export default function HeroAssociationStats({
                   {sortButton("Combats gagnés", "wins")}
                   {sortButton("Combats perdus", "losses")}
                   {sortButton("% de victoire", "winRate")}
-                  {sortButton("Formations différentes", "formations")}
+                  {sortButton(`Formations différentes (${minBattles} combats)`, "formations")}
                   {sortButton("Formations adverses battues", "opponentsBeaten")}
                 </tr>
               </thead>
               <tbody>
                 {rows.map((row) => {
-                  const formationRates = [...row.formationResults.values()].map(
+                  const eligibleFormations = [...row.formationResults.values()].filter(
+                    (result) => result.wins + result.losses >= minBattles
+                  );
+                  const wins = eligibleFormations.reduce((sum, result) => sum + result.wins, 0);
+                  const losses = eligibleFormations.reduce((sum, result) => sum + result.losses, 0);
+                  const opponentsBeaten = new Set(eligibleFormations.flatMap((result) => [...result.opponentsBeaten]));
+                  const formationRates = eligibleFormations.map(
                     (result) => result.wins / (result.wins + result.losses)
                   );
                   const averageWinRate = formationRates.length > 0
@@ -232,11 +260,11 @@ export default function HeroAssociationStats({
                   return (
                     <tr key={row.key} className="border-b ui-divider transition hover:bg-white/[0.03]">
                       <th scope="row" className="px-3 py-3 text-left font-bold ui-text-primary">{names.join(" + ")}</th>
-                      <td className="px-3 py-3 text-right font-bold text-emerald-400">{row.wins}</td>
-                      <td className="px-3 py-3 text-right font-bold text-rose-400">{row.losses}</td>
+                      <td className="px-3 py-3 text-right font-bold text-emerald-400">{wins}</td>
+                      <td className="px-3 py-3 text-right font-bold text-rose-400">{losses}</td>
                       <td className="px-3 py-3 text-right font-black ui-text-primary">{averageWinRate !== null ? `${(averageWinRate * 100).toFixed(1).replace(".", ",")} %` : "—"}</td>
-                      <td className="px-3 py-3 text-right ui-text-primary">{row.formationResults.size}</td>
-                      <td className="px-3 py-3 text-right ui-text-primary">{row.opponentsBeaten.size}</td>
+                      <td className="px-3 py-3 text-right ui-text-primary">{eligibleFormations.length}</td>
+                      <td className="px-3 py-3 text-right ui-text-primary">{opponentsBeaten.size}</td>
                     </tr>
                   );
                 })}
