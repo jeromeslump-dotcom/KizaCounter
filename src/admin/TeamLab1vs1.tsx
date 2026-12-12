@@ -299,7 +299,6 @@ export default function TeamLab1vs1({ open, combats, heroes, onClose, onBack, on
               })}
               </div>
             </div>
-            </div>
           </div>
           <p className="ui-text-secondary text-xs">Le seuil actuel est de {minBattles} combats par formation ennemie. Les formations sous ce seuil sont exclues. Le taux affiché est la moyenne des taux de victoire par formation ennemie distincte.</p>
         </div>
