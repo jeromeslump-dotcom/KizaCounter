@@ -18,6 +18,7 @@ interface Props {
   open: boolean;
   combats: Combat[];
   heroes: Hero[];
+  initialEnemyIds?: string[];
   onClose: () => void;
   onBack: () => void;
   onCombatSaved: (combat: Combat) => void;
@@ -126,7 +127,7 @@ function getMatchups(combats: Combat[], targetIds: string[], minBattles: number)
   return result;
 }
 
-export default function TeamLab1vs1({ open, combats, heroes, onClose, onBack, onCombatSaved }: Props) {
+export default function TeamLab1vs1({ open, combats, heroes, initialEnemyIds = [], onClose, onBack, onCombatSaved }: Props) {
   const [enemyIds, setEnemyIds] = useState<string[]>([]);
   const [selectedTeam, setSelectedTeam] = useState<string[]>([]);
   const [minBattles, setMinBattles] = useState(3);
@@ -136,6 +137,9 @@ export default function TeamLab1vs1({ open, combats, heroes, onClose, onBack, on
 
   useEffect(() => {
     if (!open) return;
+    setEnemyIds(initialEnemyIds.filter((id) => heroes.some((hero) => hero.id === id)).slice(0, 5));
+    setSelectedTeam([]);
+    setGenerationNotice("");
     let active = true;
     loadSharedEngineSettings()
       .then((settings) => {
@@ -143,9 +147,21 @@ export default function TeamLab1vs1({ open, combats, heroes, onClose, onBack, on
       })
       .catch((error) => console.error("Impossible de charger le seuil des statistiques :", error));
     return () => { active = false; };
-  }, [open]);
+  }, [open, initialEnemyIds, heroes]);
 
   const heroNames = useMemo(() => new Map(heroes.map((hero) => [hero.id, hero.name])), [heroes]);
+  const heroesByUsage = useMemo(() => {
+    const usage = new Map<string, number>();
+    for (const combat of combats) {
+      for (const heroId of [...(combat.my_heroes ?? []), ...(combat.enemy_heroes ?? [])]) {
+        usage.set(heroId, (usage.get(heroId) ?? 0) + 1);
+      }
+    }
+    return [...heroes].sort((a, b) =>
+      (usage.get(b.id) ?? 0) - (usage.get(a.id) ?? 0) ||
+      a.name.localeCompare(b.name, "fr")
+    );
+  }, [heroes, combats]);
   const matchups = useMemo(() => getMatchups(combats, enemyIds, minBattles), [combats, enemyIds, minBattles]);
   const enemyKey = key(enemyIds);
   const selectedKey = key(selectedTeam);
@@ -257,7 +273,7 @@ export default function TeamLab1vs1({ open, combats, heroes, onClose, onBack, on
 
   return (
     <div className="fixed inset-0 z-[79] flex items-center justify-center bg-black/75 p-2 backdrop-blur-sm sm:p-4" onClick={onClose} role="presentation">
-      <section className="ui-modal flex h-[94vh] w-full max-w-7xl flex-col overflow-hidden rounded-3xl border shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="team-lab-1v1-title" onClick={(event) => event.stopPropagation()}>
+      <section className="ui-modal flex h-[96vh] w-full max-w-[1800px] flex-col overflow-hidden rounded-3xl border shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="team-lab-1v1-title" onClick={(event) => event.stopPropagation()}>
         <header className="ui-modal-header shrink-0 p-4 sm:p-6">
           <div className="ui-modal-header-inner">
             <div>
@@ -274,8 +290,9 @@ export default function TeamLab1vs1({ open, combats, heroes, onClose, onBack, on
               <h3 className="ui-text-primary text-sm font-black">1. Choisir la formation ennemie ({enemyIds.length}/5)</h3>
               <button type="button" className="ui-button" onClick={() => { setEnemyIds([]); setSelectedTeam([]); setGenerationNotice(""); }}>Effacer</button>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {heroes.map((hero) => {
+            <div className="max-h-40 overflow-y-auto overscroll-contain rounded-xl border ui-divider p-2 pr-3 sm:max-h-44">
+              <div className="flex flex-wrap gap-2">
+              {heroesByUsage.map((hero) => {
                 const active = enemyIds.includes(hero.id);
                 return (
                   <button key={hero.id} type="button" onClick={() => toggleEnemy(hero.id)} disabled={!active && enemyIds.length >= 5} className={active ? "ui-button-success flex items-center gap-2" : "ui-button flex items-center gap-2"}>
@@ -284,6 +301,7 @@ export default function TeamLab1vs1({ open, combats, heroes, onClose, onBack, on
                   </button>
                 );
               })}
+              </div>
             </div>
           </div>
           <p className="ui-text-secondary text-xs">Le seuil actuel est de {minBattles} combats par formation ennemie. Les formations sous ce seuil sont exclues. Le taux affiché est la moyenne des taux de victoire par formation ennemie distincte.</p>

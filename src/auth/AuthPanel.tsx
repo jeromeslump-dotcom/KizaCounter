@@ -53,6 +53,7 @@ export default function AuthPanel({
   const [teamCreatorInitialEnemyIds, setTeamCreatorInitialEnemyIds] = useState<
     string[]
   >([]);
+  const [teamLabInitialEnemyIds, setTeamLabInitialEnemyIds] = useState<string[]>([]);
   const [adminCombats, setAdminCombats] = useState<Combat[]>([]);
   const [combatHistoryUserId, setCombatHistoryUserId] = useState<string | null>(
     null
@@ -86,8 +87,25 @@ export default function AuthPanel({
       setTeamCreatorInitialEnemyIds(ids);
     };
 
+    const openTeamLab1vs1 = (event: Event) => {
+      const ids = (event as CustomEvent<string[]>).detail;
+      if (!Array.isArray(ids) || ids.length !== 5) return;
+      setShowAdminPanel(false);
+      setShowTeamCreator(false);
+      setShowTeamByPosition(false);
+      setTeamLabInitialEnemyIds(ids);
+      void loadCombats()
+        .then(setAdminCombats)
+        .catch((error) => {
+          console.error("Impossible de charger les combats pour Team Lab 1vs1 :", error);
+          setAdminCombats([]);
+        });
+      setShowTeamLab1vs1(true);
+    };
+
     document.addEventListener("admin:team-by-position", openTeamByPosition);
     document.addEventListener("admin:team-creator-d", openTeamCreatorD);
+    document.addEventListener("admin:team-lab-1vs1", openTeamLab1vs1);
 
     return () => {
       document.removeEventListener(
@@ -95,6 +113,7 @@ export default function AuthPanel({
         openTeamByPosition
       );
       document.removeEventListener("admin:team-creator-d", openTeamCreatorD);
+      document.removeEventListener("admin:team-lab-1vs1", openTeamLab1vs1);
     };
   }, []);
   const [showLogin, setShowLogin] = useState(false);
@@ -406,6 +425,7 @@ export default function AuthPanel({
               {showTeamLab1vs1 && (
                 <TeamLab1vs1
                   open
+                  initialEnemyIds={teamLabInitialEnemyIds}
                   combats={adminCombats}
                   heroes={HEROES}
                   onClose={closeAdminArea}

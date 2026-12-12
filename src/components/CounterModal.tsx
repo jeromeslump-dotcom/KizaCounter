@@ -40,7 +40,7 @@ interface CounterModalProps {
   onSortChange: (value: HeroSort) => void;
   onSave: (combat: Combat) => Promise<void>;
   onOpenTeamByPosition: (enemyIds: string[]) => void;
-  onOpenTeamCreator: (enemyIds: string[]) => void;
+  onOpenTeamLab1vs1: (enemyIds: string[]) => void;
 }
 
 function formatCount(
@@ -182,7 +182,7 @@ export default function CounterModal({
   onSortChange,
   onSave,
   onOpenTeamByPosition,
-  onOpenTeamCreator,
+  onOpenTeamLab1vs1,
 }: CounterModalProps) {
   const {
     enemyIds,
@@ -378,9 +378,9 @@ export default function CounterModal({
                 <button
                   type="button"
                   className="ui-button-sm w-full"
-                  onClick={() => onOpenTeamCreator(enemyIds)}
+                  onClick={() => onOpenTeamLab1vs1(enemyIds)}
                 >
-                  🧪 Créateur d'équipes — Étape D
+                  ⚔️ Team Lab — 1vs1
                 </button>
               </div>
             </div>
