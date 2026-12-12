@@ -18,6 +18,7 @@ interface Props {
   open: boolean;
   combats: Combat[];
   heroes: Hero[];
+  initialEnemyIds?: string[];
   onClose: () => void;
   onBack: () => void;
   onCombatSaved: (combat: Combat) => void;
@@ -126,7 +127,7 @@ function getMatchups(combats: Combat[], targetIds: string[], minBattles: number)
   return result;
 }
 
-export default function TeamLab1vs1({ open, combats, heroes, onClose, onBack, onCombatSaved }: Props) {
+export default function TeamLab1vs1({ open, combats, heroes, initialEnemyIds = [], onClose, onBack, onCombatSaved }: Props) {
   const [enemyIds, setEnemyIds] = useState<string[]>([]);
   const [selectedTeam, setSelectedTeam] = useState<string[]>([]);
   const [minBattles, setMinBattles] = useState(3);
@@ -136,6 +137,9 @@ export default function TeamLab1vs1({ open, combats, heroes, onClose, onBack, on
 
   useEffect(() => {
     if (!open) return;
+    setEnemyIds(initialEnemyIds.filter((id) => heroes.some((hero) => hero.id === id)).slice(0, 5));
+    setSelectedTeam([]);
+    setGenerationNotice("");
     let active = true;
     loadSharedEngineSettings()
       .then((settings) => {
@@ -143,7 +147,7 @@ export default function TeamLab1vs1({ open, combats, heroes, onClose, onBack, on
       })
       .catch((error) => console.error("Impossible de charger le seuil des statistiques :", error));
     return () => { active = false; };
-  }, [open]);
+  }, [open, initialEnemyIds, heroes]);
 
   const heroNames = useMemo(() => new Map(heroes.map((hero) => [hero.id, hero.name])), [heroes]);
   const heroesByUsage = useMemo(() => {
