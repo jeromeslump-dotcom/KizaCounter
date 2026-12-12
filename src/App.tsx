@@ -297,9 +297,9 @@ export default function App() {
             new CustomEvent("admin:team-by-position", { detail: ids })
           )
         }
-        onOpenTeamCreator={(ids) =>
+        onOpenTeamLab1vs1={(ids) =>
           document.dispatchEvent(
-            new CustomEvent("admin:team-creator-d", { detail: ids })
+            new CustomEvent("admin:team-lab-1vs1", { detail: ids })
           )
         }
       />
