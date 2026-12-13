@@ -3,6 +3,7 @@ import { loadSharedEngineSettings } from "../engine/engineSettings";
 import type { Combat } from "../types";
 import type { Hero } from "../data/heroes";
 import { addCombat } from "../storage/combatStorage";
+import { getTeamOrder } from "../storage/teamOrderStorage";
 
 type AssociationSize = 2 | 3;
 type AssociationResult = {
@@ -122,6 +123,7 @@ export default function TeamLab1vs1({ open, combats, heroes, initialEnemyIds = [
   const [savingResult, setSavingResult] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [generationNotice, setGenerationNotice] = useState("");
+  const [knownTeamOrder, setKnownTeamOrder] = useState<string[] | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -143,7 +145,20 @@ export default function TeamLab1vs1({ open, combats, heroes, initialEnemyIds = [
   const trios = useMemo(() => getAssociationStats(combats, enemyIds, 3, minBattles), [combats, enemyIds, minBattles]);
   const duos = useMemo(() => getAssociationStats(combats, enemyIds, 2, minBattles), [combats, enemyIds, minBattles]);
   const selectedTeam = [...selectedTrio, ...selectedDuo];
+  const orderedTeam = knownTeamOrder && key(knownTeamOrder) === key(selectedTeam) ? knownTeamOrder : selectedTeam;
   const enemyKey = key(enemyIds);
+
+  useEffect(() => {
+    let cancelled = false;
+    setKnownTeamOrder(null);
+    if (selectedTeam.length !== 5) return () => { cancelled = true; };
+    getTeamOrder(selectedTeam)
+      .then((order) => {
+        if (!cancelled && order?.length === 5 && key(order) === key(selectedTeam)) setKnownTeamOrder(order);
+      })
+      .catch((error) => console.error("Impossible de charger l'ordre connu de l'équipe :", error));
+    return () => { cancelled = true; };
+  }, [selectedTeam.join("|")]);
   const exactHistoryIndex = useMemo(() => buildExactHistoryIndex(combats), [combats]);
   const exactHistory = useMemo(() => {
     if (enemyIds.length !== 5 || selectedTeam.length !== 5) return null;
@@ -167,10 +182,10 @@ export default function TeamLab1vs1({ open, combats, heroes, initialEnemyIds = [
     setGenerationNotice("");
   }
   async function saveCombatResult(won: boolean) {
-    if (selectedTeam.length !== 5 || enemyIds.length !== 5 || savingResult) return;
+    if (orderedTeam.length !== 5 || enemyIds.length !== 5 || savingResult) return;
     setSavingResult(true); setSaveError("");
     try {
-      const saved = await addCombat({ my_heroes: selectedTeam, enemy_heroes: [...enemyIds], won });
+      const saved = await addCombat({ my_heroes: orderedTeam, enemy_heroes: [...enemyIds], won });
       onCombatSaved(saved);
       setGenerationNotice("Résultat enregistré. Les statistiques et la vérification de l'historique ont été actualisées.");
     } catch (error) {
@@ -273,9 +288,10 @@ export default function TeamLab1vs1({ open, combats, heroes, initialEnemyIds = [
               <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="ui-text-primary text-sm font-black">3. Vérifier l'équipe complète ({selectedTeam.length}/5)</h3>
                 <button type="button" className="ui-button" onClick={() => { setSelectedTrio([]); setSelectedDuo([]); setGenerationNotice(""); }}>Vider l'équipe</button></div>
               {generationNotice && <p className="mt-2 text-xs font-semibold text-amber-400">{generationNotice}</p>}
-              <div className="mt-3 flex flex-wrap gap-2">{selectedTeam.map((id) => <span key={id} className="ui-chip inline-flex items-center gap-2"><HeroPortrait id={id} name={heroNames.get(id) ?? id} className="h-8 w-8" />{heroNames.get(id) ?? id}</span>)}
+              <div className="mt-3 flex flex-wrap gap-2">{orderedTeam.map((id) => <span key={id} className="ui-chip inline-flex items-center gap-2"><HeroPortrait id={id} name={heroNames.get(id) ?? id} className="h-8 w-8" />{heroNames.get(id) ?? id}</span>)}
                 {!selectedTeam.length && <span className="ui-text-muted text-xs">Sélectionne un trio et un duo sans héros commun.</span>}</div>
-              {selectedTeam.length === 5 && <div className="mt-4 flex flex-wrap gap-2">
+              {orderedTeam.length === 5 && knownTeamOrder && <p className="mt-2 text-xs font-semibold text-emerald-400">✓ Ordre connu appliqué à cette équipe.</p>}
+              {orderedTeam.length === 5 && <div className="mt-4 flex flex-wrap gap-2">
                 <button type="button" className="ui-button-success" disabled={savingResult} onClick={() => void saveCombatResult(true)}>{savingResult ? "Enregistrement…" : "✓ Gagné"}</button>
                 <button type="button" className="ui-button-danger" disabled={savingResult} onClick={() => void saveCombatResult(false)}>{savingResult ? "Enregistrement…" : "✕ Perdu"}</button>
               </div>}
