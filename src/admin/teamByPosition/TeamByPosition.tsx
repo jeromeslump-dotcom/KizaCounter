@@ -550,6 +550,12 @@ export default function TeamByPosition({
                 <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
                   {candidates.map((candidate, index) => {
                     const candidateKey = teamKey(candidate.teamIds);
+                    const knownOrder = teamOrders.get(candidateKey);
+                    const knownCandidateOrder =
+                      knownOrder?.length === 5 &&
+                      teamKey(knownOrder) === candidateKey
+                        ? knownOrder
+                        : null;
                     const saving = savingTeamKey === candidateKey;
 
                     return (
@@ -634,6 +640,19 @@ export default function TeamByPosition({
                               {saving ? "Enregistrement..." : "✗ LOSS"}
                             </button>
                           </div>
+                        </div>
+
+                        <div className="mt-3 rounded-lg border border-dashed p-3">
+                          <p className="ui-text-muted mb-2 text-[10px] font-bold uppercase tracking-wide">
+                            Ordre connu de l'équipe (team_orders)
+                          </p>
+                          {knownCandidateOrder ? (
+                            <HeroStrip ids={knownCandidateOrder} />
+                          ) : (
+                            <p className="ui-text-muted text-xs">
+                              Aucun ordre connu enregistré pour cette équipe.
+                            </p>
+                          )}
                         </div>
                       </article>
                     );
