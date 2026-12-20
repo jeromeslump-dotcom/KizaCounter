@@ -484,11 +484,27 @@ export default function CombatHistory({
                             Ennemis
                           </div>
 
-                          {orderButton(
-                            combat.enemy_heroes,
-                            "Ordre des ennemis",
-                            enemyKnown
-                          )}
+                          <div className="flex flex-wrap items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                document.dispatchEvent(
+                                  new CustomEvent("combat-history:reuse-enemy-team", {
+                                    detail: combat.enemy_heroes,
+                                  })
+                                )
+                              }
+                              className="ui-button-sm"
+                              title="Recharger ces cinq héros dans la sélection des ennemis"
+                            >
+                              ↩ Réutiliser l'équipe
+                            </button>
+                            {orderButton(
+                              combat.enemy_heroes,
+                              "Ordre des ennemis",
+                              enemyKnown
+                            )}
+                          </div>
                         </div>
 
                         <div className="grid grid-cols-5 gap-1 sm:gap-2">
