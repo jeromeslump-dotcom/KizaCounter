@@ -85,8 +85,20 @@ export default function App() {
     toggleEnemy,
     selectCounterHero,
     clearEnemies,
+    restoreEnemyTeam,
     resetCombat,
   } = useCombatSelection({ heroes: HEROES, combats, enabledHeroIds });
+
+  useEffect(() => {
+    const handleRestoreEnemyTeam = (event: Event) => {
+      const ids = (event as CustomEvent<string[]>).detail;
+      if (Array.isArray(ids)) restoreEnemyTeam(ids);
+    };
+
+    document.addEventListener("combat-history:reuse-enemy-team", handleRestoreEnemyTeam);
+    return () =>
+      document.removeEventListener("combat-history:reuse-enemy-team", handleRestoreEnemyTeam);
+  }, [restoreEnemyTeam]);
 
   const [activeClass, setActiveClass] = useState<HeroClassFilter>("ALL");
   const [query, setQuery] = useState("");
