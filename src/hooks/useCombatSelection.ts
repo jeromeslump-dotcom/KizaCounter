@@ -252,6 +252,21 @@ export default function useCombatSelection({
     [enabledHeroIds]
   );
 
+  const restoreEnemyTeam = useCallback(
+    (ids: string[]) => {
+      const validIds = ids
+        .filter((id) => heroesById.has(id))
+        .slice(0, TEAM_SIZE);
+      if (validIds.length !== TEAM_SIZE) return;
+
+      setEnemyIds(validIds);
+      setTeamIds([]);
+      setShowCounterModal(false);
+      openedEnemyKeyRef.current = null;
+    },
+    [heroesById]
+  );
+
   const clearEnemies = useCallback(() => {
     setEnemyIds([]);
   }, []);
@@ -285,6 +300,7 @@ export default function useCombatSelection({
     selectCounterHero,
     selectRecommendedTeam,
     clearEnemies,
+    restoreEnemyTeam,
     resetCombat,
   };
 }
